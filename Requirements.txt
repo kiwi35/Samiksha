@@ -1,0 +1,29 @@
+
+# CPU-only PyTorch package source
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Transformer and deep learning
+torch
+transformers
+
+# Data processing
+pandas
+numpy
+openpyxl
+
+# Model evaluation
+scikit-learn
+
+# Visualization
+matplotlib
+seaborn
+plotly
+
+# Notebook development
+ipykernel
+
+# Application interface
+streamlit
+
+# Testing
+pytest
