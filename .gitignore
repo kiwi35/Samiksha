@@ -21,7 +21,15 @@ __pycache__/
 
 # Large datasets
 Data/Raw/*
-Data/Processed/*
 
 # Streamlit cache
 .streamlit/secrets.toml
+
+# Candidate models used only for benchmarking
+Models/Candidates/
+
+# Model weight files
+*.safetensors
+*.bin
+*.h5
+*.msgpack
