@@ -1,0 +1,16 @@
+{
+  "base_model": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+  "revision": "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7",
+  "seed": 34,
+  "max_length": 128,
+  "train_batch_size": 32,
+  "learning_rate": 2e-05,
+  "max_epochs": 3,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.06,
+  "class_weights": false,
+  "train_rows": 93328,
+  "dev_rows": 3600,
+  "base_dev_macro_f1": 0.6574903375878768,
+  "best_dev_macro_f1": 0.8049987665541191
+}
