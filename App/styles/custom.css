@@ -1,0 +1,130 @@
+/* Colours arrive as CSS variables from components/theme.py (light or dark). */
+
+/* ---------- Page ---------- */
+.stApp { background: var(--bg); color: var(--text); color-scheme: var(--scheme); }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stSidebar"] { background: var(--panel); border-right: 1px solid var(--border); }
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; }
+
+.stApp h1, .stApp h2, .stApp h3,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stWidgetLabel"] { color: var(--text); }
+.stApp [data-testid="stCaptionContainer"] { color: var(--muted); }
+[data-testid="stSidebar"] h3 { font-size: 1.1rem; }
+[data-testid="stMain"] h3 { font-size: 1.3rem; }
+[data-testid="stSidebar"] { color: var(--text); }
+[data-testid="stSidebarCollapseButton"] *,
+[data-testid="stExpandSidebarButton"] *,
+[data-testid="stToolbar"] button { color: var(--muted) !important; }
+[data-testid="stTooltipIcon"] svg { stroke: var(--muted) !important; }
+[data-testid="stSidebar"] hr { border-color: var(--border) !important; }
+
+/* ---------- Widgets: Streamlit's own theme stays light, so repaint them ---------- */
+[data-testid="stFileUploaderDropzone"],
+[data-testid="stSelectbox"] > div > div,
+[data-testid="stTextAreaRootElement"],
+[data-testid="stSelectboxVirtualDropdown"],
+[data-testid="stBaseButton-secondary"] {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+[data-testid="stSelectbox"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"],
+[data-testid="stFileUploader"] small,
+[data-testid="stFileChip"] * { color: var(--text) !important; }
+[data-testid="stFileChip"] { background: var(--panel) !important; }
+[data-testid="stFileChip"] > div:first-child { background: var(--border) !important; }
+[data-testid="stSelectbox"] button,
+[data-testid="stBaseButton-borderlessIcon"] { color: var(--muted) !important; }
+textarea::placeholder { color: var(--muted) !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] > div { background: transparent !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][data-focused] { background: var(--panel) !important; }
+[data-testid="stBaseButton-secondary"]:hover { border-color: var(--accent) !important; }
+[data-testid="stBaseButton-secondary"] [data-testid="stMarkdownContainer"] { color: var(--text); }
+[data-testid="stBaseButton-primary"] { background: var(--accent); border-color: var(--accent); }
+[data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] { color: #fff; font-weight: 600; }
+[data-testid="stBaseButton-primary"]:disabled { background: var(--panel); border-color: var(--border); }
+[data-testid="stBaseButton-primary"]:disabled [data-testid="stMarkdownContainer"] { color: var(--muted); }
+[data-testid="stExpander"] details,
+[data-testid="stExpanderDetails"] { border-color: var(--border) !important; }
+[data-testid="stExpander"] summary { background: transparent !important; color: var(--text); }
+[data-testid="stFileUploaderDropzoneInstructions"] * { color: var(--muted) !important; }
+/* toggle track when off */
+[data-testid="stCheckbox"] label:has(input:not(:checked)) > div:first-of-type { background: var(--neutral) !important; }
+/* info, warning and error boxes */
+[data-testid="stAlertContainer"] {
+  background: var(--panel) !important;
+  border: 1px solid var(--border); border-left: 4px solid var(--accent);
+}
+[data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] { color: var(--text) !important; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) { border-left-color: #d99a00; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { border-left-color: var(--negative); }
+
+/* ---------- Section cards: st.container(key="card_...") ---------- */
+[class*="st-key-card_"] {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.1rem 1.4rem 1.4rem;
+}
+
+/* ---------- Header ---------- */
+.app-header {
+  display: flex; flex-wrap: wrap; gap: .5rem;
+  justify-content: space-between; align-items: center;
+  padding-bottom: .8rem; border-bottom: 1px solid var(--border);
+}
+.app-title { font-size: 1.6rem; font-weight: 700; }
+.app-badge {
+  display: inline-block; margin-left: .75rem; vertical-align: middle;
+  font-size: .8rem; padding: .1rem .55rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+}
+.app-status { color: var(--muted); }
+
+/* ---------- Sentiment colours: --tone for fills, --ink for text ---------- */
+.positive { --tone: var(--positive); --ink: var(--positive); --tint: var(--positive-soft); }
+.neutral  { --tone: var(--neutral);  --ink: var(--neutral-text); --tint: var(--panel); }
+.negative { --tone: var(--negative); --ink: var(--negative); --tint: var(--negative-soft); }
+
+/* ---------- Summary ---------- */
+.kpi-row { display: flex; flex-wrap: wrap; gap: 1rem; }
+.kpi {
+  flex: 1 1 160px; background: var(--panel); border-left: 5px solid var(--tone);
+  border-radius: 8px; padding: .9rem 1.2rem;
+}
+.kpi-label { font-weight: 600; color: var(--ink); }
+.kpi-value { font-size: 2.1rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.kpi-sub { font-size: .9rem; color: var(--muted); }
+.stack { display: flex; gap: 3px; height: 20px; margin-top: 1.2rem; border-radius: 10px; overflow: hidden; }
+.segment { background: var(--tone); }
+.stack-legend { display: flex; justify-content: space-between; margin-top: .4rem; font-size: .9rem; }
+.stack-legend span { color: var(--ink); }
+
+/* ---------- Phrases ---------- */
+.phrase-head {
+  background: var(--tint); color: var(--ink); font-weight: 600;
+  padding: .6rem 1rem; border-radius: 8px; margin-bottom: .4rem;
+}
+.phrase-list { max-height: 260px; overflow-y: auto; }
+.phrase-row {
+  display: grid; grid-template-columns: minmax(6rem, 38%) 1fr 5.5rem;
+  gap: .7rem; align-items: center; padding: .3rem 0; font-size: .9rem;
+}
+.phrase { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.phrase-fill { height: 18px; border-radius: 4px; background: var(--tone); }
+.phrase-count { color: var(--muted); text-align: right; white-space: nowrap; }
+.empty { color: var(--muted); padding: .6rem 0; }
+
+/* ---------- Example reviews, call-outs, live test ---------- */
+.review-card {
+  background: var(--panel); border-left: 4px solid var(--tone); border-radius: 8px;
+  padding: .7rem .9rem; margin-bottom: .6rem; font-size: .9rem; overflow-wrap: anywhere;
+}
+.review-meta, .live-shares { color: var(--muted); font-size: .8rem; margin-top: .3rem; }
+.callout { overflow-wrap: anywhere; }
+.live-result { color: var(--text); }
+.live-result b { color: var(--ink); }
