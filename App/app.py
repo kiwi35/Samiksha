@@ -39,16 +39,19 @@ def main() -> None:
     controls = sidebar.render()
     header = st.empty()
 
-    if controls.signature is None:  # no file, or it could not be read
-        st.session_state.pop("results", None)
+    # Results belong to one file: drop them if it is removed, unreadable or replaced
+    old = st.session_state.get("results")
+    if old and (controls.signature is None or old["signature"][0] != controls.signature[0]):
+        del st.session_state["results"]
+    rows = None if controls.data is None else len(controls.data)
     if controls.analyze:
-        metrics.header(header, None, "Analysing...")
+        metrics.header(header, rows, "Analysing...", unit="rows")
         analyze(controls)
 
     results = st.session_state.get("results")
     if results is None:
         status = "Ready to analyze" if controls.data is not None else "Waiting for a file"
-        metrics.header(header, None, status)
+        metrics.header(header, rows, status, unit="rows")
     else:
         stale = results["signature"] != controls.signature
         status = "Settings changed, click Analyze Reviews" if stale else "Ready"

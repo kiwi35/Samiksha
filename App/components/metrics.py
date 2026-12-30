@@ -5,9 +5,13 @@ import pandas as pd
 import streamlit as st
 
 
-def header(slot, reviews: int | None, status: str) -> None:
-    """Title bar. 'slot' is an st.empty() so it can be filled after analysis."""
-    loaded = "No data loaded" if reviews is None else f"Data Loaded: {reviews:,} reviews"
+def header(slot, count: int | None, status: str, unit: str = "reviews") -> None:
+    """Title bar. 'slot' is an st.empty() so it can be filled after analysis.
+
+    count is None with no file, the uploaded row count before analysis
+    (unit="rows"), then the number of analysed reviews.
+    """
+    loaded = "No data loaded" if count is None else f"Data Loaded: {count:,} {unit}"
     slot.html(
         '<div class="app-header">'
         '<div><span class="app-title">📊 Customer Review Analytics</span>'
@@ -17,9 +21,9 @@ def header(slot, reviews: int | None, status: str) -> None:
 
 
 def summary_cards(summary: list[tuple[str, int, int]]) -> None:
-    """One card per label, then a single stacked bar with its legend."""
+    """One card per label, then a single stacked bar labelled inside."""
     most_frequent = max(summary, key=lambda item: item[1])[0]
-    cards = bar = legend = ""
+    cards = bar = ""
     for label, count, percent in summary:
         note = " (Most frequent)" if label == most_frequent else ""
         cards += (
@@ -28,10 +32,15 @@ def summary_cards(summary: list[tuple[str, int, int]]) -> None:
             f'<div class="kpi-sub">{count:,} reviews{note}</div></div>'
         )
         if count:
-            bar += f'<div class="segment {label}" style="flex:{count}"></div>'
-        legend += f'<span class="{label}">{percent}% {label.title()}</span>'
-    st.html(f'<div class="kpi-row">{cards}</div><div class="stack">{bar}</div>'
-            f'<div class="stack-legend">{legend}</div>')
+            # Two texts per segment: CSS shows the longest one that fits.
+            # The title gives a hover tooltip when the segment is too thin for any.
+            bar += (
+                f'<div class="segment {label}" style="flex-grow:{count}" '
+                f'title="{percent}% {label.title()} ({count:,} reviews)">'
+                f'<span class="long">{percent}% {label.title()}</span>'
+                f'<span class="short">{percent}%</span></div>'
+            )
+    st.html(f'<div class="kpi-row">{cards}</div><div class="stack">{bar}</div>')
 
 
 def phrase_bars(phrases: pd.DataFrame, sentiment: str, heading: str) -> None:

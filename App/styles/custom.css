@@ -99,10 +99,22 @@ textarea::placeholder { color: var(--muted) !important; }
 .kpi-label { font-weight: 600; color: var(--ink); }
 .kpi-value { font-size: 2.1rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
 .kpi-sub { font-size: .9rem; color: var(--muted); }
-.stack { display: flex; gap: 3px; height: 20px; margin-top: 1.2rem; border-radius: 10px; overflow: hidden; }
-.segment { background: var(--tone); }
-.stack-legend { display: flex; justify-content: space-between; margin-top: .4rem; font-size: .9rem; }
-.stack-legend span { color: var(--ink); }
+/* Stacked bar: segment widths follow the counts, labels sit inside them */
+.stack { display: flex; gap: 3px; height: 30px; margin-top: 1.2rem; border-radius: 15px; overflow: hidden; }
+.segment {
+  flex: 1 1 0; min-width: 4px; overflow: hidden; container-type: inline-size;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--tone); color: var(--surface);
+  font-size: .85rem; font-weight: 700; white-space: nowrap;
+}
+.segment.neutral { color: var(--text); }
+.segment span { display: none; }
+/* Width of the segment itself decides: nothing, "4%", or "88% Positive" */
+@container (min-width: 1.75rem) { .segment .short { display: inline; } }
+@container (min-width: 6rem) {
+  .segment .short { display: none; }
+  .segment .long { display: inline; }
+}
 
 /* ---------- Phrases ---------- */
 .phrase-head {

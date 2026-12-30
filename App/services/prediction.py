@@ -16,7 +16,7 @@ MODEL_DIRS = [
 ]
 
 MAX_LENGTH = 128   # same as training and benchmarking
-BATCH_SIZE = 8     # safe on 4 GB RAM; 16 is a little faster if memory allows
+BATCH_SIZE = 24    # lower to 16 or 8 if memory runs short
 LABELS = ("negative", "neutral", "positive")
 
 

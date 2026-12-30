@@ -17,6 +17,9 @@ def _style(figure: go.Figure, colours: dict, height: int) -> go.Figure:
         margin={"l": 8, "r": 8, "t": 36, "b": 8},
         legend={"orientation": "h", "x": 1, "xanchor": "right", "y": 1.02,
                 "yanchor": "bottom", "traceorder": "normal"},
+        # Set explicitly: with a transparent chart the tooltip box would be white
+        hoverlabel={"bgcolor": colours["surface"], "bordercolor": colours["border"],
+                    "font": {"color": colours["text"]}},
     )
     figure.update_xaxes(gridcolor=colours["grid"], zerolinecolor=colours["grid"])
     figure.update_yaxes(gridcolor=colours["grid"], zerolinecolor=colours["grid"])
