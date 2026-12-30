@@ -1,92 +1,101 @@
-"""Sentiment inference with the fine-tuned RoBERTa model. CPU only.
+"""Local sentiment inference with the fine-tuned RoBERTa model. CPU only.
 
-Text is passed to the model exactly as written (casing preserved, as in training).
-The label is a plain argmax; raw probabilities are returned so that Polar Mode
-can be worked out later without running the model again.
+The model is loaded once. Text is passed exactly as written (casing preserved).
+Raw probabilities are cached by text, so the same review is never scored twice.
 """
-from pathlib import Path
+import threading
+import time
+from collections import Counter
 
-import streamlit as st
+from config import BATCH_SIZE, CACHE_LIMIT, MAX_LENGTH, MODEL_DIRS
 
-# App/services/prediction.py -> parents[2] is the repository root
-REPO_ROOT = Path(__file__).resolve().parents[2]
-MODEL_DIRS = [
-    REPO_ROOT / "Models" / "Final_model",
-    Path(r"C:\Users\Kasula Anand Chary\OneDrive\Desktop\Samiksha\Models\Final_model"),
-]
-
-MAX_LENGTH = 128   # same as training and benchmarking
-BATCH_SIZE = 24    # lower to 16 or 8 if memory runs short
 LABELS = ("negative", "neutral", "positive")
+status = {"state": "idle", "message": ""}   # idle, loading, ready or error
+
+_bundle = None
+_load_lock = threading.Lock()
+_model_lock = threading.Lock()              # one forward pass at a time
+_cache: dict[str, tuple[float, float, float]] = {}
 
 
-def find_model_dir() -> Path:
-    """Return the first model folder that has both a config and weights."""
+class Cancelled(Exception):
+    """Raised when the user cancels a running analysis."""
+
+
+def find_model_dir():
     for folder in MODEL_DIRS:
         if (folder / "config.json").is_file():
             if not any(folder.glob("*.safetensors")) and not any(folder.glob("*.bin")):
-                raise FileNotFoundError(
-                    f"No model weights in {folder}. model.safetensors is not stored in Git "
-                    "(too large), so copy it into this folder."
-                )
+                raise FileNotFoundError(f"No model weights in {folder}. Copy model.safetensors into it.")
             return folder
     raise FileNotFoundError(f"No model found. Put the saved model files in {MODEL_DIRS[0]}")
 
 
-@st.cache_resource(show_spinner="Loading the sentiment model (first time only)...")
 def load_model():
-    """Load tokenizer and model once and keep them for every session."""
-    # Imported here so the page appears quickly, before PyTorch is loaded
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    """Return (tokenizer, model, column order). Loads on the first call only."""
+    global _bundle
+    with _load_lock:
+        if _bundle is None:
+            status.update(state="loading", message="")
+            try:
+                from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-    folder = find_model_dir()
-    tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
-    model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True)
-    model.to("cpu").eval()  # CPU only (what device=-1 means in a pipeline)
+                folder = find_model_dir()
+                tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
+                model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True)
+                model.to("cpu").eval()  # CPU only, the same as device=-1
+                id_of = {name.lower(): int(i) for i, name in model.config.id2label.items()}
+                if not set(LABELS) <= set(id_of):
+                    raise ValueError(f"config.json id2label must name {LABELS}")
+                _bundle = tokenizer, model, [id_of[name] for name in LABELS]
+                status.update(state="ready")
+            except Exception as error:
+                status.update(state="error", message=str(error))
+                raise
+    return _bundle
 
-    # Read the label order from config.json instead of assuming it
-    id_of = {name.lower(): int(i) for i, name in model.config.id2label.items()}
-    if not set(LABELS) <= set(id_of):
-        raise ValueError(f"config.json id2label must name {LABELS}, found {model.config.id2label}")
-    return tokenizer, model, [id_of[name] for name in LABELS]
 
-
-@st.cache_data(show_spinner=False, max_entries=5)
-def predict_sentiment(texts: list[str]) -> list[dict]:
-    """Return one dict per text: label, score, p_positive, p_neutral, p_negative."""
+def _forward(texts: list[str]) -> list[list[float]]:
+    """Softmax probabilities in (negative, neutral, positive) order."""
+    tokenizer, model, columns = load_model()
     import torch
 
-    tokenizer, model, columns = load_model()
-    results: list[dict] = [{}] * len(texts)
+    encoded = tokenizer(texts, padding=True, truncation=True, max_length=MAX_LENGTH, return_tensors="pt")
+    with _model_lock, torch.inference_mode():
+        return torch.softmax(model(**encoded).logits, dim=-1)[:, columns].tolist()
 
-    # Batch texts of similar length together: less padding, much faster on a CPU
-    order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
-    bar = st.progress(0.0, text="Analysing reviews...") if len(texts) > BATCH_SIZE else None
 
-    for start in range(0, len(order), BATCH_SIZE):
-        batch = order[start:start + BATCH_SIZE]
-        encoded = tokenizer(
-            [texts[i] for i in batch],
-            padding=True, truncation=True, max_length=MAX_LENGTH, return_tensors="pt",
-        )
-        with torch.inference_mode():
-            probabilities = torch.softmax(model(**encoded).logits, dim=-1)[:, columns].tolist()
+def _as_result(probabilities) -> dict:
+    scores = dict(zip(LABELS, probabilities))
+    label = max(scores, key=scores.get)  # plain argmax
+    return {"label": label, "score": scores[label], "p_positive": scores["positive"],
+            "p_neutral": scores["neutral"], "p_negative": scores["negative"]}
 
-        for i, values in zip(batch, probabilities):
-            scores = dict(zip(LABELS, values))
-            label = max(scores, key=scores.get)
-            results[i] = {
-                "label": label,
-                "score": scores[label],
-                "p_positive": scores["positive"],
-                "p_neutral": scores["neutral"],
-                "p_negative": scores["negative"],
-            }
 
-        if bar:
-            done = start + len(batch)
-            bar.progress(done / len(order), text=f"Analysing reviews... {done:,} of {len(order):,}")
+def predict_sentiment(texts: list[str], on_progress=None, cancel=None) -> list[dict]:
+    """One dict per text: label, score, p_positive, p_neutral, p_negative.
 
-    if bar:
-        bar.empty()
-    return results
+    on_progress(rows_done, rows_total, fraction_of_work) is called after each batch.
+    """
+    if len(_cache) > CACHE_LIMIT:
+        _cache.clear()
+    rows_per_text = Counter(texts)
+    # Similar lengths together means less padding. Longest first keeps the ETA honest.
+    todo = sorted((t for t in rows_per_text if t not in _cache), key=len, reverse=True)
+    done = len(texts) - sum(rows_per_text[t] for t in todo)
+    weight = lambda t: min(len(t), 500) + 40       # rough cost of one review
+    total_work, work = sum(map(weight, todo)) or 1, 0
+
+    for start in range(0, len(todo), BATCH_SIZE):
+        if cancel is not None and cancel.is_set():
+            raise Cancelled
+        batch = todo[start:start + BATCH_SIZE]
+        for text, probabilities in zip(batch, _forward(batch)):
+            _cache[text] = tuple(probabilities)
+        done += sum(rows_per_text[t] for t in batch)
+        work += sum(map(weight, batch))
+        if on_progress:
+            on_progress(done, len(texts), work / total_work)
+        time.sleep(0.002)  # lets a waiting Live Test request use the model
+
+    return [_as_result(_cache[t]) for t in texts]

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Samiksha | Review analytics</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%230e9f6e' stroke-width='7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <script>
+    // Apply the saved theme before the first paint
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('theme')
+        || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch {}
+  </script>
+</head>
+<body>
+  <div class="ambient" id="ambient" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>Samiksha</div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="search" type="search" placeholder="Search reviews: battery, delivery, cable" aria-label="Search reviews" disabled autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+    <div class="status" aria-live="polite"><span class="dot" id="model-dot" data-tip="Loading the model"></span><span id="status">No file loaded</span></div>
+    <button id="theme" class="icon-btn" aria-label="Switch between light and dark mode" data-tip="Light or dark">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg>
+    </button>
+  </header>
+
+  <div class="shell">
+    <aside class="rail">
+      <section class="panel">
+        <h2>Your reviews</h2>
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="file" accept=".csv,.xlsx" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          <strong id="file-name">Drop a CSV or Excel file</strong>
+          <span id="file-meta">or click to browse, up to 50 MB</span>
+        </label>
+        <div class="fields">
+          <label>Review text<select id="col-text" disabled></select></label>
+          <label>Date (optional)<select id="col-date" disabled></select></label>
+          <label>Product name (optional)<select id="col-product" disabled></select></label>
+          <label>Rows to analyze
+            <select id="limit">
+              <option value="500">First 500 rows</option>
+              <option value="1000" selected>First 1,000 rows</option>
+              <option value="5000">First 5,000 rows</option>
+              <option value="">Full dataset</option>
+            </select>
+          </label>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="polar">
+          <span class="track"></span>
+          <span>Polar mode<small>Positive or negative only</small></span>
+        </label>
+        <button id="analyze" class="primary wide" disabled>Analyze reviews</button>
+      </section>
+
+      <section class="panel">
+        <h2>Try a review</h2>
+        <textarea id="live" rows="3" maxlength="5000" aria-label="Review to test" placeholder="Great service, but shipping took a week."></textarea>
+        <div class="gauge">
+          <div class="g-row positive"><span>Positive</span><div class="g-track"><i></i></div><b>0%</b></div>
+          <div class="g-row neutral"><span>Neutral</span><div class="g-track"><i></i></div><b>0%</b></div>
+          <div class="g-row negative"><span>Negative</span><div class="g-track"><i></i></div><b>0%</b></div>
+        </div>
+        <p id="live-verdict" class="hint" aria-live="polite">Type a sentence to see how the model reads it.</p>
+      </section>
+    </aside>
+
+    <main>
+      <div id="banner" class="banner" role="alert" hidden></div>
+
+      <section id="empty" class="empty">
+        <h1>Hear what your customers are saying</h1>
+        <p>Upload a file of reviews, check the columns, then analyze. Your data never leaves this computer.</p>
+        <div class="ghost-bar" aria-hidden="true"><i class="positive"></i><i class="neutral"></i><i class="negative"></i></div>
+      </section>
+
+      <div id="results" hidden>
+        <div id="filter" class="filter" hidden><span id="filter-text"></span><button class="link" id="filter-clear">Clear search</button></div>
+
+        <section class="hero">
+          <h1 id="verdict-title"></h1>
+          <p id="verdict-text"></p>
+          <div id="spectrum" class="spectrum"></div>
+          <div id="kpis" class="kpis"></div>
+        </section>
+
+        <section id="matches" class="panel" hidden>
+          <div class="panel-head"><h2>Matching reviews</h2><button id="all-matches" class="link">Read all matches</button></div>
+          <div id="match-list" class="review-grid"></div>
+        </section>
+
+        <section class="panel phrase-grid">
+          <div><h2>What customers praise</h2><div id="praise"></div></div>
+          <div><h2>What customers complain about</h2><div id="complaints"></div></div>
+          <p class="hint">Numbers are reviews that mention the phrase. Click one to read them.</p>
+        </section>
+
+        <section id="trend-panel" class="panel">
+          <div class="panel-head">
+            <h2>Month by month</h2>
+            <button id="anomaly" class="callout" hidden></button>
+          </div>
+          <div class="legend"><span class="key-vol">Reviews (left)</span><span class="key-line">Positive share (right)</span></div>
+          <div id="trend" class="chart"></div>
+          <p id="trend-note" class="hint"></p>
+        </section>
+
+        <section id="product-panel" class="panel">
+          <div class="panel-head"><h2>Products</h2><p id="worst" class="hint"></p></div>
+          <div id="products" class="product-list"></div>
+          <div id="compare" class="compare">
+            <h3>Compare two products</h3>
+            <div class="compare-picks">
+              <select id="cmp-a" aria-label="First product"></select><span>vs</span><select id="cmp-b" aria-label="Second product"></select>
+            </div>
+            <p id="compare-verdict" class="hint"></p>
+            <div id="compare-grid" class="compare-grid"></div>
+          </div>
+        </section>
+
+        <div class="exports">
+          <a id="dl-csv" class="ghost" download>Download Results (.csv)</a>
+          <a id="dl-report" class="primary" download>Download Report</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="scrim" class="scrim"></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <header>
+      <div><h2 id="drawer-title"></h2><p id="drawer-sub" class="hint"></p></div>
+      <button id="drawer-close" class="icon-btn" aria-label="Close">✕</button>
+    </header>
+    <div class="drawer-body">
+      <div id="drawer-chips" class="chips"></div>
+      <div id="drawer-list"></div>
+      <button id="drawer-more" class="ghost wide" hidden>Show more reviews</button>
+    </div>
+  </aside>
+
+  <div id="loading" class="loading" role="dialog" aria-modal="true" aria-labelledby="load-stage" hidden>
+    <div class="load-card" id="load-card">
+      <p id="load-stage" class="load-stage">Preparing rows</p>
+      <p class="load-count"><b id="load-done">0</b> / <span id="load-total">0</span> reviews</p>
+      <div class="progress"><i id="load-bar"></i></div>
+      <p class="load-meta"><span id="load-eta">Estimating time left</span><button id="load-cancel" class="link">Cancel</button></p>
+      <div id="game" class="game">
+        <p>While you wait: stone, paper, scissors</p>
+        <div class="arena" id="arena">
+          <div><div class="hand you">✊</div><small>You</small></div>
+          <div class="result" id="game-result" aria-live="polite">Pick one</div>
+          <div><div class="hand cpu">✊</div><small>Computer</small></div>
+        </div>
+        <div class="choices">
+          <button data-choice="0">✊ Stone <kbd>1</kbd></button>
+          <button data-choice="1">✋ Paper <kbd>2</kbd></button>
+          <button data-choice="2">✌️ Scissors <kbd>3</kbd></button>
+        </div>
+        <div class="score">
+          <span>You <b id="score-win">0</b></span><span>Draws <b id="score-draw">0</b></span><span>Computer <b id="score-lose">0</b></span>
+          <button id="game-reset" class="link">Reset</button>
+        </div>
+      </div>
+      <button id="load-view" class="primary wide" hidden>See results</button>
+    </div>
+  </div>
+
+  <div id="tooltip" class="tooltip" role="tooltip"></div>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
